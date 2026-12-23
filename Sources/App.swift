@@ -97,3 +97,26 @@ struct PersosView: View {
         nom = ""
     }
 }
+
+struct ContentView: View {
+    @StateObject private var store = Store()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        TabView {
+            FarmView(store: store)
+                .tabItem { Label("Farm", systemImage: "checklist") }
+            PersosView(store: store)
+                .tabItem { Label("Persos", systemImage: "person.3") }
+        }
+        .onAppear { store.nouveauJour() }
+        .onChange(of: phase) { _ in store.nouveauJour() }
+    }
+}
+
+@main
+struct AptrexFarmApp: App {
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
