@@ -1,78 +1,99 @@
 import SwiftUI
 
 struct Tache: Codable, Identifiable {
-    var id = UUID()
+    var id: String = UUID().uuidString
     var nom: String
-    var fait = false
+    var fait: Bool = false
 }
 
 struct Perso: Codable, Identifiable {
-    var id = UUID()
+    var id: String = UUID().uuidString
     var nom: String
     var couleur: String
     var rarete: String
 }
 
-struct Donnees: Codable {
-    var taches = [Tache(nom: "Missions du jour"),
-                  Tache(nom: "Événements"),
-                  Tache(nom: "PvP")]
-    var persos: [Perso] = []
-    var jour = ""
-}
-
-class Store: ObservableObject {
-    @Published var d = Donnees() {
-        didSet {
-            let data = try? JSONEncoder().encode(d)
-            UserDefaults.standard.set(data, forKey: "donnees")
-        }
-    }
+final class Store: ObservableObject {
+    @Published var taches: [Tache] { didSet { sauver(taches, "taches") } }
+    @Published var persos: [Perso] { didSet { sauver(persos, "persos") } }
 
     init() {
-        if let data = UserDefaults.standard.data(forKey: "donnees"),
-           let saved = try? JSONDecoder().decode(Donnees.self, from: data) {
-            d = saved
-        }
+        let base: [Tache] = [Tache(nom: "Missions du jour"), Tache(nom: "Événements"), Tache(nom: "PvP")]
+        taches = Store.lire("taches") ?? base
+        persos = Store.lire("persos") ?? []
+    }
+
+    static func lire<T: Decodable>(_ cle: String) -> T? {
+        guard let data = UserDefaults.standard.data(forKey: cle) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: data)
+    }
+
+    func sauver<T: Encodable>(_ valeur: T, _ cle: String) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(valeur), forKey: cle)
     }
 
     func nouveauJour() {
-        let today = Date().formatted(date: .numeric, time: .omitted)
-        if d.jour != today {
-            for i in d.taches.indices { d.taches[i].fait = false }
-            d.jour = today
-        }
+        let jour: String = Date().formatted(date: .numeric, time: .omitted)
+        if UserDefaults.standard.string(forKey: "jour") == jour { return }
+        for i in taches.indices { taches[i].fait = false }
+        UserDefaults.standard.set(jour, forKey: "jour")
     }
 }
 
-struct ContentView: View {
-    @StateObject var store = Store()
-    @Environment(\.scenePhase) var phase
-    @State var tache = ""
-    @State var nom = ""
-    @State var couleur = "RED"
-    @State var rarete = "SP"
+struct FarmView: View {
+    @ObservedObject var store: Store
+    @State private var texte: String = ""
 
     var body: some View {
-        TabView {
-            NavigationStack {
-                List {
-                    ForEach($store.d.taches) { $t in
-                        Toggle(t.nom, isOn: $t.fait)
-                    }
-                    .onDelete { store.d.taches.remove(atOffsets: $0) }
-                    TextField("Nouvelle tâche", text: $tache)
-                        .onSubmit {
-                            if !tache.isEmpty {
-                                store.d.taches.append(Tache(nom: tache))
-                                tache = ""
-                            }
-                        }
-                }
-                .navigationTitle("Farm du jour")
+        List {
+            ForEach($store.taches) { $t in
+                Toggle(t.nom, isOn: $t.fait)
             }
-            .tabItem { Label("Farm", systemImage: "checklist") }
+            .onDelete { store.taches.remove(atOffsets: $0) }
+            TextField("Nouvelle tâche", text: $texte)
+                .onSubmit(ajouter)
+        }
+    }
 
-            NavigationStack {
-                List {
-                    Section("
+    private func ajouter() {
+        if texte.isEmpty { return }
+        store.taches.append(Tache(nom: texte))
+        texte = ""
+    }
+}
+
+struct PersosView: View {
+    @ObservedObject var store: Store
+    @State private var nom: String = ""
+    @State private var couleur: String = "RED"
+    @State private var rarete: String = "SP"
+    private let couleurs: [String] = ["RED", "YEL", "PUR", "GRN", "BLU", "LGT", "DRK"]
+    private let raretes: [String] = ["HE", "EX", "SP", "LL", "UL"]
+
+    var body: some View {
+        List {
+            formulaire
+            ForEach(store.persos) { p in
+                Text(p.nom + " • " + p.couleur + " • " + p.rarete)
+            }
+            .onDelete { store.persos.remove(atOffsets: $0) }
+        }
+    }
+
+    @ViewBuilder private var formulaire: some View {
+        TextField("Nom du perso", text: $nom)
+        Picker("Couleur", selection: $couleur) {
+            ForEach(couleurs, id: \.self) { Text($0) }
+        }
+        Picker("Rareté", selection: $rarete) {
+            ForEach(raretes, id: \.self) { Text($0) }
+        }
+        Button("Ajouter", action: ajouter)
+    }
+
+    private func ajouter() {
+        if nom.isEmpty { return }
+        store.persos.append(Perso(nom: nom, couleur: couleur, rarete: rarete))
+        nom = ""
+    }
+}
