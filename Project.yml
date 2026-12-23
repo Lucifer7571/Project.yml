@@ -1,0 +1,14 @@
+name: AptrexFarm
+targets:
+  AptrexFarm:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Sources]
+    scheme: {}
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.jordan.aptrexfarm
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
